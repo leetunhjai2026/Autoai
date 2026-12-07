@@ -168,8 +168,13 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: 5. Kich hoat Android SDK
-        uses: android-actions/setup-android@v3
+      - name: 5. Kich hoat Android SDK co san
+        shell: bash
+        run: |
+          SDKM=$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f | head -n 1)
+          if [ -n "$SDKM" ]; then
+            yes | "$SDKM" --licenses > /dev/null 2>&1 || true
+          fi
 
       - name: 6. Khoi tao Android Native
         run: |
@@ -260,7 +265,7 @@ jobs:
           PYEOF
           npx cap copy android
           mkdir -p ~/.android
-          cp android-signing/debug.keystore ~/.android/debug.keystore
+          cp -f android-signing/debug.keystore ~/.android/debug.keystore
 
       - name: 8. Dong goi Auto-Battle_AI.apk
         run: |
