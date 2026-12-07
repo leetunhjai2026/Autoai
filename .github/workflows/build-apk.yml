@@ -1,0 +1,286 @@
+name: Build Auto-Battle_AI Offline APK
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 1. Tai kho chua
+        uses: actions/checkout@v4
+
+      - name: 2. Tu khoi tao khung APK va gom file game (.v12+)
+        shell: bash
+        run: |
+          set -e
+          shopt -s nullglob nocaseglob
+          for bz in *APK_Cloud_Builder*.zip; do
+            unzip -nq "$bz" -x ".github/*"
+            break
+          done
+          mkdir -p www/assets/maps www/assets/chars www/assets/items www/assets/vfx resources android-signing /tmp/mobile_unpack
+
+          if [ ! -f "package.json" ]; then
+            cat << 'EOF' > package.json
+          {
+            "name": "auto-battle-ai-apk",
+            "version": "1.0.0",
+            "private": true,
+            "dependencies": { "@capacitor/android": "6.0.0", "@capacitor/core": "6.0.0" },
+            "devDependencies": { "@capacitor/assets": "3.0.5", "@capacitor/cli": "6.0.0" }
+          }
+          EOF
+          fi
+
+          if [ ! -f "capacitor.config.json" ]; then
+            cat << 'EOF' > capacitor.config.json
+          {
+            "appId": "com.autobattle.ai",
+            "appName": "Auto-Battle AI",
+            "webDir": "www",
+            "server": { "androidScheme": "https" },
+            "android": { "allowMixedContent": true, "captureInput": true, "webContentsDebuggingEnabled": true }
+          }
+          EOF
+          fi
+
+          if [ ! -f "android-signing/debug.keystore" ]; then
+            cat << 'EOF' | tr -d ' \n\r' | base64 -d > android-signing/debug.keystore
+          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
+          EOF
+          fi
+
+          for z in *.zip; do
+            case "$z" in *APK_Cloud_Builder*.zip) continue ;; esac
+            rm -rf /tmp/mobile_unpack/*
+            unzip -oq "$z" -d /tmp/mobile_unpack
+            find /tmp/mobile_unpack -type f \( -iname "*.png" -o -iname "*.webp" -o -iname "*.jpg" -o -iname "*.jpeg" -o -iname "*.mp3" -o -iname "*.ogg" -o -iname "*.wav" -o -iname "*.json" \) -print0 | while IFS= read -r -d '' f; do
+              base=$(basename "$f")
+              low=$(echo "$base" | tr '[:upper:]' '[:lower:]')
+              case "$f" in
+                */maps/*) cp -f "$f" "www/assets/maps/$base" ;;
+                */chars/*) cp -f "$f" "www/assets/chars/$base" ;;
+                */items/*) cp -f "$f" "www/assets/items/$base" ;;
+                */vfx/*) cp -f "$f" "www/assets/vfx/$base" ;;
+                *)
+                  case "$low" in
+                    map_*) cp -f "$f" "www/assets/maps/$base" ;;
+                    char_*) cp -f "$f" "www/assets/chars/$base" ;;
+                    item_*) cp -f "$f" "www/assets/items/$base" ;;
+                    vfx_*|skill_*) cp -f "$f" "www/assets/vfx/$base" ;;
+                    *) cp -f "$f" "www/assets/$base" ;;
+                  esac
+                  ;;
+              esac
+            done
+          done
+
+          for f in *.png *.webp *.jpg; do
+            low=$(echo "$f" | tr '[:upper:]' '[:lower:]')
+            case "$low" in
+              icon.png) cp -f "$f" "resources/icon.png" ;;
+              map_*) cp -f "$f" "www/assets/maps/$f" ;;
+              char_*) cp -f "$f" "www/assets/chars/$f" ;;
+              item_*) cp -f "$f" "www/assets/items/$f" ;;
+              vfx_*|skill_*) cp -f "$f" "www/assets/vfx/$f" ;;
+            esac
+          done
+
+          python3 - << 'PYEOF'
+          import os, re, shutil
+          candidates = []
+          for folder in [".", "www"]:
+              if not os.path.isdir(folder):
+                  continue
+              for name in os.listdir(folder):
+                  if name.lower().endswith(".html"):
+                      full = os.path.join(folder, name)
+                      if full == os.path.join("www", "index.html"):
+                          with open(full, "r", encoding="utf-8", errors="ignore") as fh:
+                              if "AUTO_BATTLE_STARTER_PLACEHOLDER" in fh.read(512):
+                                  continue
+                      m = re.search(r"v(\d+(?:\.\d+)?)", name, re.I)
+                      ver = float(m.group(1)) if m else (0.5 if name.lower() == "index.html" else 0.0)
+                      candidates.append((ver, os.path.getmtime(full), full, name))
+          if not candidates:
+              raise SystemExit("Chua co file game .html nao trong kho! Hay tai file .html len kho GitHub.")
+          candidates.sort(reverse=True)
+          best = candidates[0]
+          dst = os.path.join("www", "index.html")
+          if os.path.abspath(best[2]) != os.path.abspath(dst):
+              shutil.copyfile(best[2], dst)
+          html = open(dst, "r", encoding="utf-8", errors="ignore").read()
+          if 'name="viewport"' not in html and "name='viewport'" not in html and "<head" in html.lower():
+              html = re.sub(r"(<head[^>]*>)", r'\1\n<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">', html, count=1, flags=re.I)
+              open(dst, "w", encoding="utf-8").write(html)
+          print("Da chon file game:", best[3])
+          PYEOF
+
+      - name: 3. Cai Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: 4. Cai Java JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: 5. Kich hoat Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: 6. Khoi tao Android Native
+        run: |
+          npm install
+          rm -rf android
+          npx cap add android
+          if [ -f "resources/icon.png" ]; then
+            if command -v convert >/dev/null 2>&1; then
+              convert "resources/icon.png" -resize '1024x1024!' "resources/icon-only.png"
+            else
+              cp "resources/icon.png" "resources/icon-only.png"
+            fi
+            npx capacitor-assets generate --android --assetPath resources || true
+          fi
+
+      - name: 7. Khoa Xoay Ngang Fullscreen 60FPS va Khoa Ky Save Offline
+        env:
+          GITHUB_RUN_NUMBER: ${{ github.run_number }}
+        shell: bash
+        run: |
+          set -e
+          python3 - << 'PYEOF'
+          import os, re
+          from pathlib import Path
+
+          run_num = int(os.environ.get("GITHUB_RUN_NUMBER", "1") or "1")
+          manifest_path = Path("android/app/src/main/AndroidManifest.xml")
+          m = manifest_path.read_text(encoding="utf-8")
+          if "android:hardwareAccelerated" not in m:
+              m = m.replace("<application", '<application\n        android:hardwareAccelerated="true"\n        android:usesCleartextTraffic="true"', 1)
+          if "android:screenOrientation" not in m:
+              m = m.replace('android:name=".MainActivity"', 'android:name=".MainActivity"\n            android:screenOrientation="sensorLandscape"', 1)
+          manifest_path.write_text(m, encoding="utf-8")
+
+          main_java = Path("android/app/src/main/java/com/autobattle/ai/MainActivity.java")
+          main_java.parent.mkdir(parents=True, exist_ok=True)
+          main_java.write_text('''package com.autobattle.ai;
+
+          import android.os.Build;
+          import android.os.Bundle;
+          import android.view.WindowManager;
+          import androidx.core.view.WindowCompat;
+          import androidx.core.view.WindowInsetsCompat;
+          import androidx.core.view.WindowInsetsControllerCompat;
+          import com.getcapacitor.BridgeActivity;
+
+          public class MainActivity extends BridgeActivity {
+              @Override
+              public void onCreate(Bundle savedInstanceState) {
+                  super.onCreate(savedInstanceState);
+                  enableImmersiveFullscreen();
+                  getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                  if (getBridge() != null && getBridge().getWebView() != null) {
+                      getBridge().getWebView().getSettings().setMediaPlaybackRequiresUserGesture(false);
+                  }
+              }
+
+              @Override
+              public void onWindowFocusChanged(boolean hasFocus) {
+                  super.onWindowFocusChanged(hasFocus);
+                  if (hasFocus) {
+                      enableImmersiveFullscreen();
+                  }
+              }
+
+              private void enableImmersiveFullscreen() {
+                  WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                      WindowManager.LayoutParams lp = getWindow().getAttributes();
+                      lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+                      getWindow().setAttributes(lp);
+                  }
+                  WindowInsetsControllerCompat controller = WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
+                  if (controller != null) {
+                      controller.hide(WindowInsetsCompat.Type.systemBars());
+                      controller.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                  }
+              }
+          }
+          ''', encoding="utf-8")
+
+          gradle_path = Path("android/app/build.gradle")
+          if gradle_path.exists():
+              g = gradle_path.read_text(encoding="utf-8")
+              g = re.sub(r"versionCode\s+\d+", f"versionCode {run_num}", g)
+              g = re.sub(r'versionName\s+"[^"]+"', f'versionName "1.0.{run_num}"', g)
+              gradle_path.write_text(g, encoding="utf-8")
+          PYEOF
+          npx cap copy android
+          mkdir -p ~/.android
+          cp android-signing/debug.keystore ~/.android/debug.keystore
+
+      - name: 8. Dong goi Auto-Battle_AI.apk
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk ../Auto-Battle_AI.apk
+
+      - name: 9. Luu APK vao Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: Auto-Battle_AI-APK-v1.0.${{ github.run_number }}
+          path: Auto-Battle_AI.apk
+
+      - name: 10. Dang Auto-Battle_AI.apk len Releases (Tai 1 cham)
+        uses: softprops/action-gh-release@v2
+        continue-on-error: true
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: "Auto-Battle_AI APK Offline (Build #${{ github.run_number }})"
+          body: "Chạm trực tiếp vào Auto-Battle_AI.apk bên dưới để tải về điện thoại và cài đè (giữ nguyên Save Offline)."
+          files: Auto-Battle_AI.apk
+          make_latest: true
